@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
@@ -23,18 +24,21 @@ namespace RFE.Auth.Core.Services
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IOptions<JwtOptions> _jwtOptions;
         private readonly ILogger<EmailSender> _logger;
+        private readonly IConfiguration _configuration;
         private readonly string DEFAULT_USER_CONFIRMATION_SUBJECT = "User Registration Confirmation";
 
         public EmailSender(
             IOptions<CommunicationServiceConfiguration> commConfig, 
             IHttpClientFactory httpClientFactory, 
             ILogger<EmailSender> logger, 
-            IOptions<JwtOptions> jwtOptions)
+            IOptions<JwtOptions> jwtOptions,
+            IConfiguration configuration = null)
         {
             _commConfig = commConfig?.Value ?? throw new ArgumentNullException(nameof(commConfig));
             _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
             _jwtOptions = jwtOptions ?? throw new ArgumentNullException(nameof(jwtOptions));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _configuration = configuration;
         }
 
         public async Task<bool> SendUserConfirmationEmail(AuthUser authUser, string role = "appUser", string appId = "rfe-auth")
@@ -169,9 +173,10 @@ namespace RFE.Auth.Core.Services
             var strHtml = await File.ReadAllTextAsync(Path.Combine(baseDir, "Resources", "email.html"));
             
             var branding = GetAppBranding(appId);
+            var apiBaseUrl = GetApiBaseUrl();
 
             strHtml = strHtml.Replace("#username", authUser.Email);
-            strHtml = strHtml.Replace("#confirmationlink", $"https://localhost:5001/api/auth/v1/User/confirmuserwithconfirmationlink?tokenPayload={jwtPayLoad}");
+            strHtml = strHtml.Replace("#confirmationlink", $"{apiBaseUrl}/api/auth/v1/User/confirmuserwithconfirmationlink?tokenPayload={jwtPayLoad}");
             strHtml = strHtml.Replace("#appname", branding.DisplayName);
             strHtml = strHtml.Replace("#apptagline", branding.Tagline);
             strHtml = strHtml.Replace("#brandcolor", branding.BrandColor);
@@ -182,13 +187,31 @@ namespace RFE.Auth.Core.Services
             return strHtml;
         }
 
+        private string GetApiBaseUrl()
+        {
+            var configured = _configuration?["ApiBaseUrl"]
+                          ?? _configuration?["RENDER_EXTERNAL_URL"]
+                          ?? Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+            return string.IsNullOrWhiteSpace(configured)
+                ? "https://localhost:5001"
+                : configured.Trim().TrimEnd('/');
+        }
+
+        private string GetClientAppUrl(string configKey, string fallback)
+        {
+            var configured = _configuration?[configKey] ?? _configuration?["ClientAppUrl"];
+            return string.IsNullOrWhiteSpace(configured)
+                ? fallback
+                : configured.Trim().TrimEnd('/');
+        }
+
         private class AppBranding
         {
             public string DisplayName { get; set; } = string.Empty;
             public string Tagline { get; set; } = string.Empty;
             public string BrandColor { get; set; } = "#4f46e5";
             public string AccentColor { get; set; } = "#e0e7ff";
-            public string AppUrl { get; set; } = "https://localhost:3000";
+            public string AppUrl { get; set; } = string.Empty;
         }
 
         private AppBranding GetAppBranding(string appId)
@@ -201,7 +224,7 @@ namespace RFE.Auth.Core.Services
                     Tagline = "Track your catches and navigate the waters with ease.",
                     BrandColor = "#0284c7",
                     AccentColor = "#f0f9ff",
-                    AppUrl = "https://localhost:3002"
+                    AppUrl = GetClientAppUrl("AppUrls:FishTracker", "https://localhost:3002")
                 },
                 "rfe-glam-app" or "rfe-glam" => new AppBranding
                 {
@@ -209,7 +232,7 @@ namespace RFE.Auth.Core.Services
                     Tagline = "Connecting Panchayat administrations, local employers, and laborers.",
                     BrandColor = "#059669",
                     AccentColor = "#ecfdf5",
-                    AppUrl = "https://localhost:5173"
+                    AppUrl = GetClientAppUrl("AppUrls:RfeGlam", "https://localhost:5173")
                 },
                 _ => new AppBranding
                 {
@@ -217,7 +240,7 @@ namespace RFE.Auth.Core.Services
                     Tagline = "Secure, unified authentication for the RFE ecosystem.",
                     BrandColor = "#4f46e5",
                     AccentColor = "#e0e7ff",
-                    AppUrl = "https://localhost:3001"
+                    AppUrl = GetClientAppUrl("AppUrls:RfeAuth", "https://localhost:3001")
                 }
             };
         }

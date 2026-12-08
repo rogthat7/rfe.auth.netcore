@@ -40,12 +40,14 @@ namespace RFE.Auth.API
 {
     public class Startup
     {
-        public Startup(IConfiguration configuration)
+        public Startup(IConfiguration configuration, IWebHostEnvironment environment = null)
         {
             Configuration = configuration;
+            Environment = environment;
         }
         private const string DefaultAssemblyNamesPrefix = "RFE";
         public IConfiguration Configuration { get; }
+        public IWebHostEnvironment Environment { get; }
         protected virtual string AssemblyNamesPrefix
         {
             get
@@ -79,25 +81,41 @@ namespace RFE.Auth.API
 
             services.Configure<ForwardedHeadersOptions>(options =>
             {
-                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+                                         | ForwardedHeaders.XForwardedProto
+                                         | ForwardedHeaders.XForwardedHost;
+                options.ForwardLimit = null;
                 options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
 
+            var allowedOrigins = RFE.Auth.API.Helpers.ServiceCollectionExtensions.ResolveAllowedOrigins(Configuration);
             services.AddCors(options =>
             {
                 options.AddPolicy("AllowAll", builder =>
                 {
-                    builder.AllowAnyOrigin()
-                           .AllowAnyMethod()
-                           .AllowAnyHeader();
+                    if (allowedOrigins.Length > 0)
+                    {
+                        builder.WithOrigins(allowedOrigins)
+                               .AllowAnyMethod()
+                               .AllowAnyHeader()
+                               .AllowCredentials();
+                    }
+                    else
+                    {
+                        builder.AllowAnyOrigin()
+                               .AllowAnyMethod()
+                               .AllowAnyHeader();
+                    }
                 });
             });
 
+            services.AddHealthChecks();
+
             // Cleaned-up configuration using custom extension methods
             services.AddCustomOptions(Configuration)
-                    .AddJwtAndGoogleAuthentication(Configuration)
-                    .AddOpenIddictServer()
+                    .AddJwtAndGoogleAuthentication(Configuration, Environment)
+                    .AddOpenIddictServer(Configuration, Environment)
                     .AddSwaggerAndScalar(Assembly.GetExecutingAssembly().GetName().Name, AppContext.BaseDirectory)
                     .AddAppServicesAndRepositories(Configuration);
 
@@ -120,7 +138,7 @@ namespace RFE.Auth.API
             }
         
             else app.ConfigureExceptionHandler(logger);
-            PrepDB.PrepPopulation(app);
+            PrepDB.PrepPopulation(app, env, Configuration);
             //app.UseHttpsRedirection();
 
             app.UseRouting();
@@ -134,6 +152,7 @@ namespace RFE.Auth.API
             }); 
             app.UseEndpoints(endpoints =>
             {
+                endpoints.MapHealthChecks("/health");
                 endpoints.MapControllers();
                 endpoints.MapScalarApiReference(options =>
                 {

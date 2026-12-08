@@ -22,6 +22,7 @@ using RFE.Auth.API.Models.Examples;
 using RFE.Auth.API.Models.User;
 using RFE.Auth.Core.Interfaces.Services;
 using RFE.Auth.Core.Models.Auth;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using RFE.Auth.Core.Models.App;
@@ -47,6 +48,7 @@ namespace RFE.Auth.API.Controllers
         private readonly IAuthService _authService;
         private readonly DatabaseContext _dbContext;
         private readonly ILogger<UserController> _logger;
+        private readonly IConfiguration _configuration;
 
         /// <summary>
         /// UserController
@@ -66,7 +68,8 @@ namespace RFE.Auth.API.Controllers
                                  IOptions<JwtOptions> jwtoptions,
                                  IAuthService authService,
                                  DatabaseContext dbContext,
-                                 ILogger<UserController> logger): base (jwtoptions)
+                                 ILogger<UserController> logger,
+                                 IConfiguration configuration = null): base (jwtoptions)
         {
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
             _emailSender = emailSender ?? throw new ArgumentNullException(nameof(emailSender));
@@ -76,6 +79,7 @@ namespace RFE.Auth.API.Controllers
             _authService = authService ?? throw new ArgumentNullException(nameof(authService));
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _configuration = configuration;
         } 
         /// <summary>
         /// Authenticate
@@ -339,7 +343,8 @@ namespace RFE.Auth.API.Controllers
             var emailModel = new AuthUser { Username = username, Email = model.Email, Password = mappedUser.Password };
             var emailSent = await _emailSender.SendUserConfirmationEmail(emailModel, role, appId);
 
-            var devLink = emailSent ? null : $"https://localhost:5001/api/auth/v1/User/confirmuserwithconfirmationlink?tokenPayload={emailJwt}";
+            var apiBaseUrl = GetApiBaseUrl();
+            var devLink = emailSent ? null : $"{apiBaseUrl}/api/auth/v1/User/confirmuserwithconfirmationlink?tokenPayload={emailJwt}";
 
             return Ok(new
             {
@@ -432,7 +437,35 @@ namespace RFE.Auth.API.Controllers
                 throw;
             }
 
-            return Redirect("http://localhost:3001/verify-email?status=confirmed");
+            var clientAppUrl = GetClientAppUrl();
+            return Redirect($"{clientAppUrl}/verify-email?status=confirmed");
+        }
+
+        private string GetApiBaseUrl()
+        {
+            var configured = _configuration?["ApiBaseUrl"]
+                          ?? _configuration?["RENDER_EXTERNAL_URL"]
+                          ?? Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+            if (!string.IsNullOrWhiteSpace(configured))
+            {
+                return configured.Trim().TrimEnd('/');
+            }
+
+            if (Request?.Host.HasValue == true)
+            {
+                var scheme = string.IsNullOrWhiteSpace(Request.Scheme) ? "https" : Request.Scheme;
+                return $"{scheme}://{Request.Host.Value}";
+            }
+
+            return "https://localhost:5001";
+        }
+
+        private string GetClientAppUrl()
+        {
+            var configured = _configuration?["ClientAppUrl"];
+            return string.IsNullOrWhiteSpace(configured)
+                ? "https://localhost:3001"
+                : configured.Trim().TrimEnd('/');
         }
 
         /// <summary>
