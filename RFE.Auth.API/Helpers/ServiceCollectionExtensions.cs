@@ -6,8 +6,10 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using OpenIddict.Abstractions;
@@ -43,8 +46,11 @@ namespace RFE.Auth.API.Helpers
             return services;
         }
 
-        public static IServiceCollection AddJwtAndGoogleAuthentication(this IServiceCollection services, IConfiguration configuration)
+        public static IServiceCollection AddJwtAndGoogleAuthentication(this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment env = null)
         {
+            var isDevelopment = IsDevelopmentEnvironment(configuration, env);
+            var isProduction = !isDevelopment;
+
             services.AddAuthentication(x =>
             {
                 x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -65,11 +71,14 @@ namespace RFE.Auth.API.Helpers
                 };
             }).AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options => {
                 options.LoginPath = "/api/auth/login";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = isProduction ? SameSiteMode.None : SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
                 options.Events = new CookieAuthenticationEvents
                 {
                     OnRedirectToLogin = context =>
                     {
-                        var clientUrl = configuration["ClientAppUrl"] ?? "https://localhost:3001";
+                        var clientUrl = (configuration["ClientAppUrl"] ?? "https://localhost:3001").Trim().TrimEnd('/');
                         var originalUrl = context.Request.PathBase + context.Request.Path + context.Request.QueryString;
                         var redirectUri = clientUrl + "/login?ReturnUrl=" + Uri.EscapeDataString(originalUrl);
                         context.Response.Redirect(redirectUri);
@@ -80,6 +89,8 @@ namespace RFE.Auth.API.Helpers
                 options.ClientId = configuration["Authentication:Google:ClientId"] ?? "dummy-id.apps.googleusercontent.com";
                 options.ClientSecret = configuration["Authentication:Google:ClientSecret"] ?? "dummy-secret";
                 options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.CorrelationCookie.SameSite = SameSiteMode.None;
+                options.CorrelationCookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             }).AddOAuth("GitHub", options => {
                 options.ClientId = configuration["Authentication:Github:ClientId"] ?? "dummy-id";
                 options.ClientSecret = configuration["Authentication:Github:ClientSecret"] ?? "dummy-secret";
@@ -90,6 +101,8 @@ namespace RFE.Auth.API.Helpers
                 options.ClaimsIssuer = "GitHub";
                 options.SaveTokens = true;
                 options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.CorrelationCookie.SameSite = SameSiteMode.None;
+                options.CorrelationCookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
                 options.Events = new Microsoft.AspNetCore.Authentication.OAuth.OAuthEvents
                 {
                     OnCreatingTicket = async context =>
@@ -157,7 +170,7 @@ namespace RFE.Auth.API.Helpers
                     OnRemoteFailure = context =>
                     {
                         context.HandleResponse();
-                        var clientUrl = configuration["ClientAppUrl"] ?? "https://localhost:3001";
+                        var clientUrl = (configuration["ClientAppUrl"] ?? "https://localhost:3001").Trim().TrimEnd('/');
                         context.Response.Redirect(clientUrl + "/login?error=" + Uri.EscapeDataString("Authentication cancelled"));
                         return Task.CompletedTask;
                     }
@@ -177,8 +190,15 @@ namespace RFE.Auth.API.Helpers
             return services;
         }
 
-        public static IServiceCollection AddOpenIddictServer(this IServiceCollection services)
+        public static IServiceCollection AddOpenIddictServer(this IServiceCollection services, IConfiguration configuration = null, IWebHostEnvironment env = null)
         {
+            var isDevelopment = IsDevelopmentEnvironment(configuration, env);
+            var issuer = ResolveOpenIddictIssuer(configuration);
+            var signingCertBase64 = configuration?["OpenIddict:SigningCertificateBase64"];
+            var signingCertPassword = configuration?["OpenIddict:SigningCertificatePassword"];
+            var encryptionCertBase64 = configuration?["OpenIddict:EncryptionCertificateBase64"];
+            var encryptionCertPassword = configuration?["OpenIddict:EncryptionCertificatePassword"];
+
             services.AddOpenIddict()
                 .AddCore(options =>
                 {
@@ -187,7 +207,7 @@ namespace RFE.Auth.API.Helpers
                 })
                 .AddServer(options =>
                 {
-                    options.SetIssuer(new Uri("https://localhost:5001/"));
+                    options.SetIssuer(new Uri(issuer));
 
                     options.SetAuthorizationEndpointUris("connect/authorize")
                            .SetTokenEndpointUris("connect/token")
@@ -202,8 +222,31 @@ namespace RFE.Auth.API.Helpers
                         OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId
                     );
 
-                    options.AddDevelopmentEncryptionCertificate()
-                           .AddDevelopmentSigningCertificate();
+                    if (!string.IsNullOrWhiteSpace(encryptionCertBase64))
+                    {
+                        options.AddEncryptionCertificate(LoadCertificateFromBase64(encryptionCertBase64, encryptionCertPassword));
+                    }
+                    else if (isDevelopment)
+                    {
+                        options.AddDevelopmentEncryptionCertificate();
+                    }
+                    else
+                    {
+                        options.AddEphemeralEncryptionKey();
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(signingCertBase64))
+                    {
+                        options.AddSigningCertificate(LoadCertificateFromBase64(signingCertBase64, signingCertPassword));
+                    }
+                    else if (isDevelopment)
+                    {
+                        options.AddDevelopmentSigningCertificate();
+                    }
+                    else
+                    {
+                        options.AddEphemeralSigningKey();
+                    }
 
                     options.UseAspNetCore()
                            .EnableAuthorizationEndpointPassthrough()
@@ -220,11 +263,78 @@ namespace RFE.Auth.API.Helpers
                     options.UseAspNetCore();
                     options.Configure(o =>
                     {
-                        o.TokenValidationParameters.ValidIssuers = new[] { "https://localhost:5001/", "https://rfe-auth-api:5001/" };
+                        o.TokenValidationParameters.ValidIssuers = new[]
+                        {
+                            issuer,
+                            issuer.TrimEnd('/'),
+                            "https://localhost:5001/",
+                            "https://rfe-auth-api:5001/"
+                        }.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                     });
                 });
 
             return services;
+        }
+
+        public static string ResolveOpenIddictIssuer(IConfiguration configuration)
+        {
+            var raw = configuration?["OpenIddict:Issuer"];
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                raw = configuration?["RENDER_EXTERNAL_URL"]
+                   ?? Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+            }
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                raw = "https://localhost:5001/";
+            }
+
+            return raw.Trim().TrimEnd('/') + "/";
+        }
+
+        public static X509Certificate2 LoadCertificateFromBase64(string base64, string password = null)
+        {
+            var bytes = Convert.FromBase64String(base64.Trim());
+            var flags = OperatingSystem.IsLinux()
+                ? X509KeyStorageFlags.EphemeralKeySet
+                : X509KeyStorageFlags.DefaultKeySet;
+            return X509CertificateLoader.LoadPkcs12(
+                bytes,
+                string.IsNullOrEmpty(password) ? null : password,
+                flags);
+        }
+
+        public static string[] ResolveAllowedOrigins(IConfiguration configuration)
+        {
+            if (configuration == null)
+            {
+                return Array.Empty<string>();
+            }
+
+            var fromArray = configuration.GetSection("AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+            var fromString = configuration["AllowedOrigins"];
+            var splitFromString = string.IsNullOrWhiteSpace(fromString)
+                ? Array.Empty<string>()
+                : fromString.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+
+            return fromArray
+                .Concat(splitFromString)
+                .Select(o => o?.Trim().TrimEnd('/'))
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        private static bool IsDevelopmentEnvironment(IConfiguration configuration, IWebHostEnvironment env)
+        {
+            if (env != null)
+            {
+                return env.IsDevelopment();
+            }
+
+            var envName = configuration?["ASPNETCORE_ENVIRONMENT"]
+                       ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+            return string.Equals(envName, Environments.Development, StringComparison.OrdinalIgnoreCase);
         }
 
         public static IServiceCollection AddSwaggerAndScalar(this IServiceCollection services, string assemblyName, string baseDirectory)
