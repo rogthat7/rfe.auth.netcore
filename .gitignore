@@ -8,8 +8,16 @@ obj/
 .agents/
 .claude/
 .claude-flow/
+.swarm/
+.planning/
+.cursor/
+.codex/
+.gemini/
 skills/
 agents/
+AGENTS.md
+GRAPH.md
+graphify-out/
 *.log
 
 # ==========================================
