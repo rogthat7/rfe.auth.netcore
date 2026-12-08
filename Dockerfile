@@ -1,15 +1,13 @@
-FROM  mcr.microsoft.com/dotnet/sdk:10.0 AS build-env
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build-env
 WORKDIR /app
- 
+
 COPY RFE.Auth.Core/RFE.Auth.Core.csproj ./RFE.Auth.Core/RFE.Auth.Core.csproj
 COPY RFE.Auth.Infrastructure/RFE.Auth.Infrastructure.csproj ./RFE.Auth.Infrastructure/RFE.Auth.Infrastructure.csproj
 COPY RFE.Auth.API/RFE.Auth.API.csproj ./RFE.Auth.API/RFE.Auth.API.csproj
-COPY RFE.Auth.Tests/RFE.Auth.Tests.csproj ./RFE.Auth.Tests/RFE.Auth.Tests.csproj
-COPY *.sln ./
-RUN dotnet restore RFE.Auth.Netcore.sln
+RUN dotnet restore RFE.Auth.API/RFE.Auth.API.csproj
 
 COPY . ./
-RUN dotnet publish -c Release -o out
+RUN dotnet publish RFE.Auth.API/RFE.Auth.API.csproj -c Release -o out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

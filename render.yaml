@@ -7,6 +7,7 @@ services:
     dockerfilePath: Dockerfile
     plan: free
     region: singapore
+    healthCheckPath: /health
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
@@ -14,10 +15,38 @@ services:
         value: http://+:5001
       - key: PORT
         value: 5001
-      - key: ConnectionStrings__DefaultConection
-        value: Host=aws-0-ap-southeast-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.iiqyxhlmyogpiuknpcrm;Password=Regor@8806329362;SSL Mode=Require;Trust Server Certificate=true
       - key: CommunicationServiceConfiguration__BaseUrl
         value: https://rfe-comm-api.onrender.com
+      - key: ClientAppUrl
+        value: https://rfe-auth-web.onrender.com
+      - key: AllowedOrigins
+        value: https://rfe-auth-web.onrender.com
+      - key: OpenIddict__Issuer
+        value: https://rfe-auth-api.onrender.com/
+      - key: Logging__LogLevel__Default
+        value: Information
+      - key: ConnectionStrings__DefaultConection
+        sync: false
+      - key: JwtConfig__Secret
+        sync: false
+      - key: JwtConfig__JwtKeyForEmail
+        sync: false
+      - key: Authentication__Google__ClientId
+        sync: false
+      - key: Authentication__Google__ClientSecret
+        sync: false
+      - key: Authentication__Github__ClientId
+        sync: false
+      - key: Authentication__Github__ClientSecret
+        sync: false
+      - key: OpenIddict__SigningCertificateBase64
+        sync: false
+      - key: OpenIddict__SigningCertificatePassword
+        sync: false
+      - key: OpenIddict__EncryptionCertificateBase64
+        sync: false
+      - key: OpenIddict__EncryptionCertificatePassword
+        sync: false
 
   # 2. RFE Auth Web Frontend (React/Vite)
   - type: web
