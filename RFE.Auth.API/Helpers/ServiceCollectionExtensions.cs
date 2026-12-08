@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -18,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using OpenIddict.Abstractions;
@@ -28,6 +30,7 @@ using RFE.Auth.API.Models.User;
 using RFE.Auth.Core.Interfaces.Repositories;
 using RFE.Auth.Core.Interfaces.Services;
 using RFE.Auth.Core.Interfaces.Shared;
+using RFE.Auth.Core.Models.License;
 using RFE.Auth.Core.Models.Shared;
 using RFE.Auth.Core.Services;
 using RFE.Auth.Infrastructure.Repositories;
@@ -42,6 +45,7 @@ namespace RFE.Auth.API.Helpers
             services.Configure<JwtOptions>(configuration.GetSection("JwtConfig"));
             services.Configure<ApiInfo>(configuration.GetSection("ApiInfo"));
             services.Configure<CommunicationServiceConfiguration>(configuration.GetSection("CommunicationServiceConfiguration"));
+            services.Configure<LicenseSigningOptions>(configuration.GetSection("LicenseSigning"));
 
             return services;
         }
@@ -185,6 +189,18 @@ namespace RFE.Auth.API.Helpers
                     .RequireAuthenticatedUser()
                     .Build();
                 options.DefaultPolicy = defaultPolicy;
+
+                options.AddPolicy("AdminOnly", policy =>
+                {
+                    policy.AddAuthenticationSchemes(
+                        JwtBearerDefaults.AuthenticationScheme,
+                        OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+                    policy.RequireAuthenticatedUser();
+                    policy.RequireAssertion(context =>
+                        context.User.Claims.Any(c =>
+                            (c.Type == ClaimTypes.Role || string.Equals(c.Type, "role", StringComparison.OrdinalIgnoreCase)) &&
+                            string.Equals(c.Value, "Admin", StringComparison.OrdinalIgnoreCase)));
+                });
             });
 
             return services;
@@ -344,8 +360,8 @@ namespace RFE.Auth.API.Helpers
                 swagger.SwaggerDoc("v1", new OpenApiInfo
                 {
                     Version = "V1",
-                    Title = "rfe.auth.api",
-                    Description = "ASP.NET Core 10.0 Web API"
+                    Title = "RFE Auth & Identity API",
+                    Description = "OAuth 2.1 / OIDC identity provider (OpenIddict + PKCE, Google/GitHub federated login), application & user administration, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed client apps (including RfeAuthEnabled = false deployments)."
                 });
 
                 var xmlFile = $"{assemblyName}.xml";
@@ -402,16 +418,45 @@ namespace RFE.Auth.API.Helpers
             services.AddScoped<IEmailSender, EmailSender>();
             services.AddScoped<ISmsSender, SmsSender>();
             services.AddScoped<IWhatsAppSender, WhatsAppSender>();
+            services.AddSingleton<ILicenseCryptoService>(serviceProvider =>
+            {
+                var options = serviceProvider.GetService<IOptions<LicenseSigningOptions>>()
+                              ?? Options.Create(configuration?.GetSection("LicenseSigning").Get<LicenseSigningOptions>() ?? new LicenseSigningOptions());
+                var config = serviceProvider.GetService<IConfiguration>() ?? configuration;
+                var env = serviceProvider.GetService<IHostEnvironment>();
+                return new LicenseCryptoService(options, config, env);
+            });
+            services.AddScoped<ILicenseService, LicenseService>();
+            services.AddHostedService<LicenseCryptoStartupValidator>();
 
             // Repositories
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IAuthRepository, AuthRepository>();
+            services.AddScoped<ILicenseRepository, LicenseRepository>();
 
             // PostgreSQL Database Context
             services.AddDbContext<DatabaseContext>(options =>
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConection")));
 
             return services;
+        }
+
+        private sealed class LicenseCryptoStartupValidator : IHostedService
+        {
+            private readonly IServiceProvider _serviceProvider;
+
+            public LicenseCryptoStartupValidator(IServiceProvider serviceProvider)
+            {
+                _serviceProvider = serviceProvider;
+            }
+
+            public Task StartAsync(CancellationToken cancellationToken)
+            {
+                _serviceProvider.GetRequiredService<ILicenseCryptoService>();
+                return Task.CompletedTask;
+            }
+
+            public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
     }
 }

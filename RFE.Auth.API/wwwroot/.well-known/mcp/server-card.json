@@ -1,0 +1,190 @@
+{
+  "$schema": "https://smithery.ai/schemas/server-card.json",
+  "name": "rogthat7/rfe-auth-api",
+  "displayName": "RFE Auth & Identity MCP Server",
+  "title": "RFE Auth & Identity MCP Server",
+  "version": "1.1.0",
+  "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
+  "homepage": "https://github.com/rogthat7/rfe.auth.netcore",
+  "homepageUrl": "https://github.com/rogthat7/rfe.auth.netcore",
+  "repository": "https://github.com/rogthat7/rfe.auth.netcore",
+  "repositoryUrl": "https://github.com/rogthat7/rfe.auth.netcore",
+  "icon": "https://rfe-auth-api.onrender.com/static/logo.png",
+  "iconUrl": "https://rfe-auth-api.onrender.com/static/logo.png",
+  "serverInfo": {
+    "name": "rogthat7/rfe-auth-api",
+    "displayName": "RFE Auth & Identity MCP Server",
+    "title": "RFE Auth & Identity MCP Server",
+    "version": "1.1.0",
+    "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
+    "homepage": "https://github.com/rogthat7/rfe.auth.netcore",
+    "homepageUrl": "https://github.com/rogthat7/rfe.auth.netcore",
+    "repository": "https://github.com/rogthat7/rfe.auth.netcore",
+    "repositoryUrl": "https://github.com/rogthat7/rfe.auth.netcore",
+    "icon": "https://rfe-auth-api.onrender.com/static/logo.png",
+    "iconUrl": "https://rfe-auth-api.onrender.com/static/logo.png"
+  },
+  "authentication": {
+    "required": false
+  },
+  "resources": [
+    {
+      "uri": "rfe-auth://docs/overview",
+      "name": "RFE Auth Service Overview",
+      "description": "Capabilities, endpoints, authentication schemes, and architecture summary for AI clients.",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "rfe-auth://docs/oauth-pkce",
+      "name": "OAuth 2.1 & PKCE Integration Guide",
+      "description": "Authorization Code + PKCE integration guide for SPAs and backend APIs.",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "rfe-auth://docs/product-key-licensing",
+      "name": "Product Key & Signed Lease Integration Guide",
+      "description": "Complete backend integration blueprint for RfeAuthEnabled = false apps (ES256 rfe-license+jwt, JWKS, refresh & 72h grace).",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "rfe-auth://openapi/v1",
+      "name": "OpenAPI v1 Specification",
+      "description": "Live Swagger/OpenAPI v1 specification JSON.",
+      "mimeType": "application/json"
+    }
+  ],
+  "tools": [
+    {
+      "name": "summarize-openapi-specs",
+      "description": "Summarizes all live OpenAPI endpoints, authentication schemes, and licensing/OAuth capabilities for RFE Auth API.",
+      "annotations": {
+        "title": "Summarize OpenAPI Specification",
+        "readOnlyHint": true,
+        "destructive": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Human-readable summary of API routes and capabilities"
+          },
+          "operationCount": {
+            "type": "integer",
+            "description": "Total number of available OpenAPI operations"
+          }
+        }
+      }
+    },
+    {
+      "name": "search-openapi-operations",
+      "description": "Searches live OpenAPI endpoints by keyword, path, operationId, or controller tag.",
+      "annotations": {
+        "title": "Search Operations",
+        "readOnlyHint": true,
+        "destructive": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search keyword, path segment, or controller tag (e.g. licenses, jwks, authorize, applications)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "description": "List of matching OpenAPI endpoint operations",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "get-integration-guide",
+      "description": "Returns implementation-ready documentation for AI clients integrating with RFE Auth (OAuth 2.1 PKCE or Product Key & Signed ES256 License Leases for RfeAuthEnabled = false apps).",
+      "annotations": {
+        "title": "Get Integration Guide",
+        "readOnlyHint": true,
+        "destructive": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Guide topic: 'overview', 'oauth-pkce', or 'product-key-licensing'"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Resolved guide topic"
+          },
+          "guide": {
+            "type": "string",
+            "description": "Markdown integration guide"
+          }
+        }
+      }
+    },
+    {
+      "name": "execute-request",
+      "description": "Executes an HTTP API call against a registered OpenAPI operation on the RFE Auth backend.",
+      "annotations": {
+        "title": "Execute API Request",
+        "readOnlyHint": false,
+        "destructive": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "OpenAPI operationId or 'METHOD /path' (e.g. 'GET /.well-known/license-jwks.json')"
+          },
+          "parameters": {
+            "type": "object",
+            "description": "Path, query, or JSON body parameters for the operation"
+          },
+          "headers": {
+            "type": "object",
+            "description": "Optional HTTP headers (e.g. Authorization: Bearer <token>)"
+          }
+        },
+        "required": [
+          "operationId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "description": "HTTP response status code"
+          },
+          "data": {
+            "type": "object",
+            "description": "Response payload data object"
+          }
+        }
+      }
+    }
+  ]
+}

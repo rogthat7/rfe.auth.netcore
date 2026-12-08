@@ -47,6 +47,16 @@ services:
         sync: false
       - key: OpenIddict__EncryptionCertificatePassword
         sync: false
+      - key: LicenseSigning__PrivateKeyPem
+        sync: false
+      - key: LicenseSigning__PreviousPublicKeys
+        sync: false
+      - key: LicenseSigning__KeyPepper
+        sync: false
+      - key: LicenseSigning__DefaultLeaseTtlSeconds
+        value: 86400
+      - key: LicenseSigning__DefaultGraceSeconds
+        value: 259200
 
   # 2. RFE Auth Web Frontend (React/Vite)
   - type: web

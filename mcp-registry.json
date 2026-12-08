@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/registry/main/schema.json",
+  "name": "rfe-auth-api",
+  "displayName": "RFE Auth & Identity Service",
+  "description": "Model Context Protocol server for OAuth 2.1 authentication, user/application management, PKCE token handling, and Product Key Licensing with ES256 signed offline leases backed by PostgreSQL and OpenIddict.",
+  "vendor": {
+    "name": "RFE",
+    "url": "https://github.com/rogthat7/rfe.auth.netcore"
+  },
+  "version": "1.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rogthat7/rfe.auth.netcore.git"
+  },
+  "capabilities": {
+    "tools": [
+      {
+        "name": "summarize-openapi-specs",
+        "description": "Returns a live summary of available authentication, application, and product key licensing endpoints."
+      },
+      {
+        "name": "search-openapi-operations",
+        "description": "Search live OpenAPI endpoints by path, operationId, tag, or keyword."
+      },
+      {
+        "name": "get-integration-guide",
+        "description": "Returns step-by-step integration guides for OAuth 2.1 PKCE and Product Key Licensing (RfeAuthEnabled = false)."
+      },
+      {
+        "name": "execute-request",
+        "description": "Execute HTTP requests against registered OpenAPI operations on the RFE Auth API."
+      }
+    ]
+  },
+  "installation": {
+    "type": "npx",
+    "package": "@zerry_jin/swagger-mcp",
+    "args": [
+      "--url",
+      "https://rfe-auth-api.onrender.com/swagger/v1/swagger.json"
+    ]
+  }
+}

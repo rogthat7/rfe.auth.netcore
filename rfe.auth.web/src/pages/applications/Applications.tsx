@@ -1,11 +1,12 @@
 /* ─── Applications Page ───────────────────────────────────────────────────── */
 import { useState, useEffect } from 'react'
-import { AppWindow, Plus, Users, Activity, Shield, Trash2 } from 'lucide-react'
+import { AppWindow, Plus, Users, Activity, Shield, Trash2, KeyRound } from 'lucide-react'
 import { Modal }  from '../../components/ui/Modal/Modal'
 import { Button } from '../../components/ui/Button/Button'
 import { Badge }  from '../../components/ui/Badge/Badge'
 import { applicationService } from '../../services/application.service'
 import type { Application } from '../../types/application.types'
+import { LicenseModal } from './LicenseModal'
 import { toast } from 'sonner'
 import styles from './Applications.module.css'
 
@@ -27,6 +28,7 @@ const getAppColor = (appId: string) => {
 
 export default function Applications() {
   const [modalOpen, setModalOpen] = useState(false)
+  const [selectedLicenseApp, setSelectedLicenseApp] = useState<Application | null>(null)
   const [apps, setApps] = useState<Application[]>([])
   const [loading, setLoading] = useState(true)
   const [registering, setRegistering] = useState(false)
@@ -92,8 +94,9 @@ export default function Applications() {
       await applicationService.deleteApplication(id)
       toast.success('Application deleted successfully')
       loadApps()
-    } catch (err) {
-      toast.error('Failed to delete application')
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Failed to delete application'
+      toast.error(msg)
     }
   }
 
@@ -167,6 +170,9 @@ export default function Applications() {
 
                 <div className={styles.cardActions}>
                   <Button size="sm" disabled={app.status === 'Inactive'}>View Users</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setSelectedLicenseApp(app)}>
+                    <KeyRound size={13} /> Product Keys
+                  </Button>
                   <Button size="sm" variant="secondary" onClick={() => handleDelete(app.appId)} disabled={app.appId === 'rfe-auth'}>
                     <Trash2 size={13} /> Delete
                   </Button>
@@ -263,6 +269,13 @@ export default function Applications() {
           </div>
         </form>
       </Modal>
+
+      {/* Product Keys Modal */}
+      <LicenseModal
+        open={selectedLicenseApp !== null}
+        app={selectedLicenseApp}
+        onClose={() => setSelectedLicenseApp(null)}
+      />
     </div>
   )
 }

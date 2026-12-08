@@ -161,3 +161,23 @@ Use the returned `access_token` to retrieve the authenticated user's profile and
 ## 🔒 5. Direct API Endpoints Protecting
 
 For backend APIs, you can authorize incoming requests by forwarding the client's access token to the `/connect/userinfo` endpoint. If `/connect/userinfo` returns a `200 OK` response, the token is verified and active, and you can map the returned user details (`sub`, `roles`) into your API claims context.
+
+---
+
+## 🗝️ 6. Product Key Licensing & Signed Offline Leases (`RfeAuthEnabled = false`)
+
+When a backend-backed client application (such as `sa-gallery`) sets `RfeAuthEnabled = false` to own its local user/admin authentication while still requiring vendor license enforcement:
+
+1. **Admin Registration & Key Issuance (`AdminOnly` Bearer token):**
+   - Register the application via `POST /api/applications`.
+   - Issue a 256-bit `rfe_lic_...` Product Key via `POST /api/licenses` (returned once; stored as a deterministic SHA-256/HMAC-SHA256 hash in `"AUTH"."AppLicenses"`).
+2. **Server-Side Handshake (`POST /api/licenses/verify`):**
+   - Store the Product Key **only on the client backend** (never in browser `localStorage` or frontend bundles) along with a persistent `InstanceId`.
+   - The client backend calls `POST /api/licenses/verify` (`{ productKey, appId, instanceId, origin, appVersion }`) at startup and periodically (e.g., every 6 hours).
+   - `rfe-auth` atomically validates the key, app, status, expiry, origin allowlist, and `MaxInstances` seats, and returns an `ES256`-signed `rfe-license+jwt` lease (`leaseToken`).
+3. **Offline Verification & Grace Window (`GET /.well-known/license-jwks.json`):**
+   - Verify `leaseToken` locally against `rfe-auth`'s public ECDSA P-256 JWKS (`/.well-known/license-jwks.json`).
+   - On `401`/`403` (`invalid_key`, `license_revoked`, `license_suspended`, `license_expired`, `origin_not_allowed`, `instance_limit_exceeded`), **purge the cached lease immediately** and block protected routes/login.
+   - On transient `5xx`/network timeouts (e.g., Render cold starts), allow operation within `graceSeconds` (default 72h), never exceeding `license_expires_at`.
+
+See [docs/LICENSING_INTEGRATION.md](docs/LICENSING_INTEGRATION.md) for the full claim specification, C# middleware blueprint, and `sa-gallery` rollout checklist.

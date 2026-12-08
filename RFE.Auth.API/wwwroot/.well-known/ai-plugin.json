@@ -1,0 +1,21 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "RFE Auth Service",
+  "name_for_model": "rfe_auth_service",
+  "description_for_human": "OAuth 2.1 Identity Provider, User/Application Management, and Product Key Licensing Service.",
+  "description_for_model": "MCP and API service for OAuth 2.1 PKCE authentication, user/application management, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps including RfeAuthEnabled = false deployments.",
+  "auth": {
+    "type": "oauth",
+    "client_url": "https://rfe-auth-api.onrender.com/connect/authorize",
+    "scope": "openid profile email offline_access",
+    "authorization_url": "https://rfe-auth-api.onrender.com/connect/token",
+    "authorization_content_type": "application/x-www-form-urlencoded"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://rfe-auth-api.onrender.com/swagger/v1/swagger.json"
+  },
+  "logo_url": "https://rfe-auth-api.onrender.com/static/logo.png",
+  "contact_email": "admin@rfe-auth.local",
+  "legal_info_url": "https://github.com/rogthat7/rfe.auth.netcore"
+}

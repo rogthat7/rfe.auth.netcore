@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
@@ -12,6 +13,9 @@ using RFE.Auth.Core.Models.Role;
 
 namespace RFE.Auth.API.Controllers
 {
+    /// <summary>
+    /// Manages registered RFE applications and OpenIddict public client descriptors.
+    /// </summary>
     [ApiController]
     [Route("api/applications")]
     public class ApplicationController : ControllerBase
@@ -25,8 +29,13 @@ namespace RFE.Auth.API.Controllers
             _applicationManager = applicationManager;
         }
 
+        /// <summary>
+        /// Lists registered applications (publicly readable for the registration screen).
+        /// </summary>
+        // Publicly readable because rfe.auth.web /register fetches available applications unauthenticated.
         [HttpGet]
         [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetApplications()
         {
             try
@@ -69,8 +78,15 @@ namespace RFE.Auth.API.Controllers
             }
         }
 
+        /// <summary>
+        /// Registers a new application and its OpenIddict PKCE public client descriptor (AdminOnly).
+        /// </summary>
         [HttpPost]
-        [AllowAnonymous]
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> CreateApplication([FromBody] CreateApplicationDto model)
         {
             if (model == null || string.IsNullOrEmpty(model.AppId))
@@ -185,8 +201,16 @@ namespace RFE.Auth.API.Controllers
             }
         }
 
+        /// <summary>
+        /// Deletes an application and its OpenIddict client descriptor (AdminOnly). Returns 409 Conflict if licenses exist.
+        /// </summary>
         [HttpDelete("{appId}")]
-        [AllowAnonymous]
+        [Authorize(Policy = "AdminOnly")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> DeleteApplication(string appId)
         {
             try
@@ -195,6 +219,16 @@ namespace RFE.Auth.API.Controllers
                 if (app == null)
                 {
                     return NotFound(new { success = false, message = "Application not found." });
+                }
+
+                var hasLicenses = await _context.AppLicenses.AnyAsync(l => l.AppId == app.AppId);
+                if (hasLicenses)
+                {
+                    return Conflict(new
+                    {
+                        success = false,
+                        message = "Cannot delete an application that has issued licenses. Revoke or remove licenses first."
+                    });
                 }
 
                 // Remove associated app roles

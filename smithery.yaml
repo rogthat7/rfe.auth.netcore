@@ -1,0 +1,35 @@
+# Smithery Manifest for RFE.Auth.Netcore MCP Server
+# Registry details: https://smithery.ai/
+
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  config:
+    command: "npx"
+    args:
+      - "-y"
+      - "@zerry_jin/swagger-mcp"
+      - "--url"
+      - "https://rfe-auth-api.onrender.com/swagger/v1/swagger.json"
+
+metadata:
+  name: "rogthat7/rfe-auth-api"
+  displayName: "RFE Auth & Identity MCP Server"
+  title: "RFE Auth & Identity MCP Server"
+  description: "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with ES256 signed offline leases."
+  homepage: "https://github.com/rogthat7/rfe.auth.netcore"
+  repository: "https://github.com/rogthat7/rfe.auth.netcore"
+  icon: "https://rfe-auth-api.onrender.com/static/logo.png"
+  iconUrl: "https://rfe-auth-api.onrender.com/static/logo.png"
+  license: "MIT"
+  tags:
+    - authentication
+    - oauth2
+    - openiddict
+    - licensing
+    - product-keys
+    - jwks
+    - scalar
+    - netcore

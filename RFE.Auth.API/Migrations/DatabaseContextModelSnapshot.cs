@@ -307,6 +307,131 @@ namespace RFE.Auth.API.Migrations
                     b.ToTable("Application", "AUTH");
                 });
 
+            modelBuilder.Entity("RFE.Auth.Core.Models.License.AppLicense", b =>
+                {
+                    b.Property<Guid>("LicenseId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AllowedOrigins")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("AppId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("KeyPrefix")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("LastVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("LeaseTtlSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxInstances")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MetadataJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("LicenseId");
+
+                    b.HasIndex("AppId");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("KeyPrefix");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("AppLicenses", "AUTH");
+                });
+
+            modelBuilder.Entity("RFE.Auth.Core.Models.License.AppLicenseActivation", b =>
+                {
+                    b.Property<Guid>("ActivationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AppVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("FirstActivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InstanceId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LicenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("ActivationId");
+
+                    b.HasIndex("LicenseId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("LicenseId", "InstanceId")
+                        .IsUnique();
+
+                    b.ToTable("AppLicenseActivations", "AUTH");
+                });
+
             modelBuilder.Entity("RFE.Auth.Core.Models.Role.Roles", b =>
                 {
                     b.Property<Guid>("RoleId")
@@ -449,6 +574,28 @@ namespace RFE.Auth.API.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("RFE.Auth.Core.Models.License.AppLicense", b =>
+                {
+                    b.HasOne("RFE.Auth.Core.Models.App.Application", "Application")
+                        .WithMany()
+                        .HasForeignKey("AppId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Application");
+                });
+
+            modelBuilder.Entity("RFE.Auth.Core.Models.License.AppLicenseActivation", b =>
+                {
+                    b.HasOne("RFE.Auth.Core.Models.License.AppLicense", "License")
+                        .WithMany("Activations")
+                        .HasForeignKey("LicenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("License");
+                });
+
             modelBuilder.Entity("RFE.Auth.Core.Models.User.UserAppPermission", b =>
                 {
                     b.HasOne("RFE.Auth.Core.Models.App.Application", "Application")
@@ -497,6 +644,11 @@ namespace RFE.Auth.API.Migrations
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization", b =>
                 {
                     b.Navigation("Tokens");
+                });
+
+            modelBuilder.Entity("RFE.Auth.Core.Models.License.AppLicense", b =>
+                {
+                    b.Navigation("Activations");
                 });
 #pragma warning restore 612, 618
         }

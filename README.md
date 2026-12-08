@@ -12,8 +12,9 @@ This project is a modern, high-performance C# .NET 10.0 Web API authentication s
   - **Entity Framework Core 10.0**: Used for DB context mapping, database schema generation, and startup migrations.
   - **Dapper**: High-performance micro-ORM used in the repositories (`UserRepository`, `AuthRepository`) for executing fast database-agnostic ANSI-SQL queries.
 - **OAuth 2.1 & OpenID Connect**: **OpenIddict** is used to configure our API as a secure Authorization Server.
-- **Federated Login**: **Google Authentication** is integrated into the sign-in flow.
-- **API Documentation**: **Scalar API Reference** integrated directly at `http://localhost/scalar/v1`.
+- **Product Key Licensing & Signed Leases**: Per-application `rfe_lic_` keys, instance seat tracking, and `ES256`-signed `rfe-license+jwt` offline leases verified via `/.well-known/license-jwks.json` for `RfeAuthEnabled = false` client backends (see [docs/LICENSING_INTEGRATION.md](docs/LICENSING_INTEGRATION.md) and [USAGE.md](USAGE.md)).
+- **Federated Login**: **Google** and **GitHub** authentication integrated into the sign-in flow.
+- **API & MCP Documentation**: **Scalar API Reference** at `/scalar/v1`, **OpenAPI v1** at `/swagger/v1/swagger.json`, **Health Check** at `/health`, and native **MCP** endpoints at `/mcp`, `/sse`, and `/.well-known/mcp/server-card.json`.
 
 ---
 

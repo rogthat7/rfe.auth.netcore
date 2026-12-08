@@ -17,3 +17,4 @@ agents/
 # ==========================================
 cleanup-db.ps1
 .env
+license-dev-signing.pem

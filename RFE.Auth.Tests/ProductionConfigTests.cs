@@ -11,6 +11,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.Tasks;
 using AutoMapper;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,11 +26,14 @@ using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Newtonsoft.Json;
 using NUnit.Framework;
+using OpenIddict.Validation.AspNetCore;
 using RFE.Auth.API.Controllers;
 using RFE.Auth.API.Helpers;
 using RFE.Auth.API.Models;
 using RFE.Auth.API.Models.User;
+using RFE.Auth.Core.Interfaces.Repositories;
 using RFE.Auth.Core.Interfaces.Services;
+using RFE.Auth.Core.Models.License;
 using RFE.Auth.Core.Models.Shared;
 using RFE.Auth.Core.Models.User;
 using RFE.Auth.Core.Services;
@@ -274,6 +279,91 @@ namespace RFE.Auth.Tests
             Assert.That(handler.LastBody, Does.Contain("https://rfe-auth-api.onrender.com/api/auth/v1/User/confirmuserwithconfirmationlink?tokenPayload="));
             Assert.That(handler.LastBody, Does.Contain("https://rfe-auth-web.onrender.com"));
             Assert.That(handler.LastBody, Does.Not.Contain("localhost"));
+        }
+
+        [Test]
+        public async Task ServiceRegistration_RegistersAdminOnlyPolicyAndLicenseServices_WhenConfiguredInProduction()
+        {
+            using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var privatePem = ecdsa.ExportPkcs8PrivateKeyPem();
+
+            var config = BuildConfig(new Dictionary<string, string?>
+            {
+                ["ASPNETCORE_ENVIRONMENT"] = Environments.Production,
+                ["ConnectionStrings:DefaultConection"] = "Host=localhost;Port=5436;Database=rfe-auth;Username=postgres;Password=test",
+                ["JwtConfig:Secret"] = "SuperSecretKeyForTestingThatIsLongEnoughToNotThrowErrors",
+                ["JwtConfig:Issuer"] = "rfe.auth.service",
+                ["OpenIddict:Issuer"] = "https://rfe-auth-api.onrender.com/",
+                ["LicenseSigning:PrivateKeyPem"] = privatePem,
+                ["LicenseSigning:DefaultLeaseTtlSeconds"] = "86400",
+                ["LicenseSigning:DefaultGraceSeconds"] = "259200"
+            });
+
+            var envMock = new Mock<IWebHostEnvironment>();
+            envMock.SetupGet(e => e.EnvironmentName).Returns(Environments.Production);
+
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IConfiguration>(config);
+            services.AddSingleton<IWebHostEnvironment>(envMock.Object);
+            services.AddSingleton<IHostEnvironment>(envMock.Object);
+            services.AddCustomOptions(config)
+                .AddJwtAndGoogleAuthentication(config, envMock.Object)
+                .AddAppServicesAndRepositories(config);
+
+            await using var provider = services.BuildServiceProvider();
+
+            var policyProvider = provider.GetRequiredService<IAuthorizationPolicyProvider>();
+            var adminPolicy = await policyProvider.GetPolicyAsync("AdminOnly");
+            Assert.That(adminPolicy, Is.Not.Null);
+            Assert.That(adminPolicy!.AuthenticationSchemes, Does.Contain(JwtBearerDefaults.AuthenticationScheme));
+            Assert.That(adminPolicy.AuthenticationSchemes, Does.Contain(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
+
+            var authService = provider.GetRequiredService<IAuthorizationService>();
+            var roleClaimAdmin = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role, "admin") }, "Test"));
+            var rawRoleAdmin = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("role", "Admin") }, "Test"));
+            var nonAdmin = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("role", "appUser") }, "Test"));
+
+            Assert.That((await authService.AuthorizeAsync(roleClaimAdmin, "AdminOnly")).Succeeded, Is.True);
+            Assert.That((await authService.AuthorizeAsync(rawRoleAdmin, "AdminOnly")).Succeeded, Is.True);
+            Assert.That((await authService.AuthorizeAsync(nonAdmin, "AdminOnly")).Succeeded, Is.False);
+
+            using var scope = provider.CreateScope();
+            Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseCryptoService>(), Is.Not.Null);
+            Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseRepository>(), Is.Not.Null);
+            Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseService>(), Is.Not.Null);
+        }
+
+        [Test]
+        public void LicenseCryptoServiceResolution_InProductionWithoutKey_FailsFastWithInvalidOperationException()
+        {
+            var config = BuildConfig(new Dictionary<string, string?>
+            {
+                ["ASPNETCORE_ENVIRONMENT"] = Environments.Production,
+                ["ConnectionStrings:DefaultConection"] = "Host=localhost;Port=5436;Database=rfe-auth;Username=postgres;Password=test",
+                ["JwtConfig:Secret"] = "SuperSecretKeyForTestingThatIsLongEnoughToNotThrowErrors"
+            });
+
+            var envMock = new Mock<IWebHostEnvironment>();
+            envMock.SetupGet(e => e.EnvironmentName).Returns(Environments.Production);
+
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IConfiguration>(config);
+            services.AddSingleton<IWebHostEnvironment>(envMock.Object);
+            services.AddSingleton<IHostEnvironment>(envMock.Object);
+            services.AddCustomOptions(config)
+                .AddAppServicesAndRepositories(config);
+
+            using var provider = services.BuildServiceProvider();
+
+            Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ILicenseCryptoService>());
+
+            var hostedServices = provider.GetServices<IHostedService>();
+            var startupValidator = hostedServices.FirstOrDefault(s => s.GetType().Name == "LicenseCryptoStartupValidator");
+            Assert.That(startupValidator, Is.Not.Null);
+            Assert.Throws<InvalidOperationException>(() =>
+                startupValidator!.StartAsync(System.Threading.CancellationToken.None).GetAwaiter().GetResult());
         }
 
         private sealed class CapturingHttpMessageHandler : HttpMessageHandler
