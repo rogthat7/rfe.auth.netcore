@@ -9,9 +9,12 @@ using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using System.Linq;
 using System.Threading;
+using System.Threading.RateLimiting;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -427,16 +430,64 @@ namespace RFE.Auth.API.Helpers
                 return new LicenseCryptoService(options, config, env);
             });
             services.AddScoped<ILicenseService, LicenseService>();
+            services.AddScoped<ILicenseRequestService, LicenseRequestService>();
             services.AddHostedService<LicenseCryptoStartupValidator>();
 
             // Repositories
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IAuthRepository, AuthRepository>();
             services.AddScoped<ILicenseRepository, LicenseRepository>();
+            services.AddScoped<ILicenseRequestRepository, LicenseRequestRepository>();
 
             // PostgreSQL Database Context
             services.AddDbContext<DatabaseContext>(options =>
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConection")));
+
+            return services;
+        }
+
+        public static IServiceCollection AddLicenseRequestRateLimiting(this IServiceCollection services)
+        {
+            services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = async (context, cancellationToken) =>
+                {
+                    context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                    context.HttpContext.Response.ContentType = "application/json";
+                    var payload = JsonSerializer.Serialize(new
+                    {
+                        success = false,
+                        error = "rate_limit_exceeded",
+                        message = "Too many requests. Please try again later."
+                    });
+                    await context.HttpContext.Response.WriteAsync(payload, cancellationToken);
+                };
+
+                options.AddPolicy("LicenseRequestSubmit", httpContext =>
+                {
+                    var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(15),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    });
+                });
+
+                options.AddPolicy("LicenseRequestStatus", httpContext =>
+                {
+                    var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    });
+                });
+            });
 
             return services;
         }

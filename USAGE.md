@@ -179,5 +179,9 @@ When a backend-backed client application (such as `sa-gallery`) sets `RfeAuthEna
    - Verify `leaseToken` locally against `rfe-auth`'s public ECDSA P-256 JWKS (`/.well-known/license-jwks.json`).
    - On `401`/`403` (`invalid_key`, `license_revoked`, `license_suspended`, `license_expired`, `origin_not_allowed`, `instance_limit_exceeded`), **purge the cached lease immediately** and block protected routes/login.
    - On transient `5xx`/network timeouts (e.g., Render cold starts), allow operation within `graceSeconds` (default 72h), never exceeding `license_expires_at`.
+4. **Self-Service Request & Approval Portal (`/request-license` & `/api/licenses/requests`):**
+   - Unconfigured client deployments can deep-link operators to `https://rfe-auth-web.onrender.com/request-license?appId=sa-gallery&instanceId=<instanceId>&origin=<urlEncodedOrigin>` to submit a key request and check approval status.
+   - Public rate-limited endpoints: `POST /api/licenses/requests` (returns `requestId` + one-time `rfe_req_...` `trackingCode`; enforces `409 duplicate_pending_request`, `429 pending_request_limit_exceeded`, `429 rate_limit_exceeded`) and `GET /api/licenses/requests/status` (`requestId` + `email` or `trackingCode`, returning `status` and `issuedKeyPrefix` only).
+   - Admins review and approve/reject requests in `rfe.auth.web` (**Applications -> License Requests**) or via `AdminOnly` endpoints (`GET /api/licenses/requests`, `POST /api/licenses/requests/{requestId}/approve`, `POST /api/licenses/requests/{requestId}/reject`).
 
 See [docs/LICENSING_INTEGRATION.md](docs/LICENSING_INTEGRATION.md) for the full claim specification, C# middleware blueprint, and `sa-gallery` rollout checklist.

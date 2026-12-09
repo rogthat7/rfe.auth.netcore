@@ -117,7 +117,8 @@ namespace RFE.Auth.API
                     .AddJwtAndGoogleAuthentication(Configuration, Environment)
                     .AddOpenIddictServer(Configuration, Environment)
                     .AddSwaggerAndScalar(Assembly.GetExecutingAssembly().GetName().Name, AppContext.BaseDirectory)
-                    .AddAppServicesAndRepositories(Configuration);
+                    .AddAppServicesAndRepositories(Configuration)
+                    .AddLicenseRequestRateLimiting();
 
             services.AddAutoMapper(ProjectAssemblies);
         }
@@ -155,6 +156,7 @@ namespace RFE.Auth.API
 
             app.UseRouting();
             app.UseCors("AllowAll");
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseSwagger();    

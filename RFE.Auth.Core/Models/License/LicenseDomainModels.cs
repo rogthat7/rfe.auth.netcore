@@ -77,4 +77,51 @@ namespace RFE.Auth.Core.Models.License
 
         public string Status { get; set; }
     }
+
+    public class LicenseRequestRecord
+    {
+        public Guid RequestId { get; set; }
+        public Guid AppId { get; set; }
+        public string AppName { get; set; }
+        public string AppDisplayName { get; set; }
+        public string RequesterName { get; set; }
+        public string RequesterEmail { get; set; }
+        public string Organization { get; set; }
+        public string InstanceId { get; set; }
+        public string Origin { get; set; }
+        public int RequestedMaxInstances { get; set; }
+        public string UseCaseNotes { get; set; }
+        public string TrackingCodeHash { get; set; }
+        public string Status { get; set; }
+        public Guid? ReviewedByUserId { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public string ReviewNotes { get; set; }
+        public Guid? IssuedLicenseId { get; set; }
+        public string IssuedKeyPrefix { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class CreateLicenseRequestResult
+    {
+        public bool Success { get; set; }
+        public string ErrorCode { get; set; }
+        public AppLicenseRequest Request { get; set; }
+    }
+
+    public class ApproveLicenseRequestRepoResult
+    {
+        public bool Success { get; set; }
+        public string ErrorCode { get; set; }
+        public LicenseRequestRecord Request { get; set; }
+        public AppLicense IssuedLicense { get; set; }
+        public string AppName { get; set; }
+    }
+
+    public class RejectLicenseRequestRepoResult
+    {
+        public bool Success { get; set; }
+        public string ErrorCode { get; set; }
+        public LicenseRequestRecord Request { get; set; }
+        public string AppName { get; set; }
+    }
 }

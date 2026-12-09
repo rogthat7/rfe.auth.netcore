@@ -231,6 +231,16 @@ namespace RFE.Auth.API.Controllers
                     });
                 }
 
+                var hasLicenseRequests = await _context.AppLicenseRequests.AnyAsync(r => r.AppId == app.AppId);
+                if (hasLicenseRequests)
+                {
+                    return Conflict(new
+                    {
+                        success = false,
+                        message = "Cannot delete an application that has license requests. Resolve or remove license requests first."
+                    });
+                }
+
                 // Remove associated app roles
                 var appRoles = await _context.AppRoles.Where(ar => ar.AppId == app.AppId).ToListAsync();
                 _context.AppRoles.RemoveRange(appRoles);

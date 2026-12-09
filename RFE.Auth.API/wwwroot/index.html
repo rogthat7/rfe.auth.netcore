@@ -576,7 +576,7 @@
           <div class="card">
             <div class="card-icon">🗝️</div>
             <h3 class="card-title">Product Key &amp; Signed Leases</h3>
-            <p class="card-desc">Per-application <code>rfe_lic_</code> product keys, instance seat tracking, and <code>ES256</code> signed <code>rfe-license+jwt</code> offline leases verified via <code>/.well-known/license-jwks.json</code> for <code>RfeAuthEnabled = false</code> client backends.</p>
+            <p class="card-desc">Per-application <code>rfe_lic_</code> product keys, instance seat tracking, <code>ES256</code> signed <code>rfe-license+jwt</code> offline leases via <code>/.well-known/license-jwks.json</code>, and a self-service <a href="https://rfe-auth-web.onrender.com/request-license" target="_blank" rel="noopener" style="color: var(--accent-cyan); text-decoration: none;">License Request &amp; Approval Portal</a> for <code>RfeAuthEnabled = false</code> backends.</p>
           </div>
 
           <div class="card">
@@ -632,6 +632,10 @@
           </a>
           <a href="/.well-known/license-jwks.json" target="_blank" rel="noopener" class="link-card">
             <span>License JWKS (ES256)</span>
+            <span class="link-card-arrow">→</span>
+          </a>
+          <a href="https://rfe-auth-web.onrender.com/request-license" target="_blank" rel="noopener" class="link-card">
+            <span>Request Product Key</span>
             <span class="link-card-arrow">→</span>
           </a>
           <a href="/health" target="_blank" rel="noopener" class="link-card">

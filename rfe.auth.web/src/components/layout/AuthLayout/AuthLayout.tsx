@@ -3,19 +3,33 @@ import type { ReactNode } from 'react'
 import { Shield } from 'lucide-react'
 import styles from './AuthLayout.module.css'
 
+interface AuthStat {
+  value: string
+  label: string
+}
+
 interface AuthLayoutProps {
   children: ReactNode
   title?: string
   tagline?: string
+  subtitle?: string
+  stats?: AuthStat[]
+  maxWidth?: number
 }
 
-const STATS = [
+const STATS: AuthStat[] = [
   { value: '12K+',  label: 'Registered Users' },
   { value: '450+',  label: 'Panchayats Connected' },
   { value: '98%',   label: 'API Uptime' },
 ]
 
-export function AuthLayout({ children, tagline = 'Connecting Communities, Creating Opportunities' }: AuthLayoutProps) {
+export function AuthLayout({
+  children,
+  tagline = 'Connecting Communities, Creating Opportunities',
+  subtitle = 'Auth API',
+  stats = STATS,
+  maxWidth,
+}: AuthLayoutProps) {
   return (
     <div className={styles.root}>
       {/* ── Left Panel 40% ── */}
@@ -26,7 +40,7 @@ export function AuthLayout({ children, tagline = 'Connecting Communities, Creati
             <div className={styles.brandIcon}><Shield size={28} strokeWidth={2.5} /></div>
             <div>
               <div className={styles.brandName}>RFE Auth</div>
-              <div className={styles.brandSub}>Auth API</div>
+              <div className={styles.brandSub}>{subtitle}</div>
             </div>
           </div>
 
@@ -35,7 +49,7 @@ export function AuthLayout({ children, tagline = 'Connecting Communities, Creati
 
           {/* Stat Cards */}
           <div className={styles.stats}>
-            {STATS.map((s, i) => (
+            {stats.map((s, i) => (
               <div key={i} className={styles.statCard}>
                 <span className={styles.statValue}>{s.value}</span>
                 <span className={styles.statLabel}>{s.label}</span>
@@ -50,7 +64,12 @@ export function AuthLayout({ children, tagline = 'Connecting Communities, Creati
 
       {/* ── Right Panel 60% ── */}
       <div className={styles.right}>
-        <div className={styles.formContainer}>{children}</div>
+        <div
+          className={styles.formContainer}
+          style={maxWidth ? { maxWidth: `${maxWidth}px` } : undefined}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )

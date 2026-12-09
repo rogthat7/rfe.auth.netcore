@@ -56,9 +56,12 @@
   align-items: center;
   padding: 4px;
   border-radius: var(--radius-sm);
-  transition: color 150ms;
+  transition: color 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
-.toggle:hover { color: var(--color-text-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .toggle:hover { color: var(--color-text-muted); }
+}
+.toggle:active { transform: scale(0.97); }
 
 .error {
   font-size: var(--text-xs);

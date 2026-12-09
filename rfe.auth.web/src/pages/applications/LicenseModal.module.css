@@ -48,6 +48,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 .secretHeader {
@@ -109,6 +117,26 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.morphText {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: filter 180ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.morphing {
+  filter: blur(2px);
+  opacity: 0.7;
 }
 
 .sectionHeading {
@@ -232,10 +260,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out);
 }
 
-.licenseSummary:hover {
-  background: rgba(255, 255, 255, 0.02);
+@media (hover: hover) and (pointer: fine) {
+  .licenseSummary:hover {
+    background-color: rgba(255, 255, 255, 0.02);
+  }
+}
+
+.licenseSummary:active {
+  transform: scale(0.99);
 }
 
 .licenseMain {
@@ -293,6 +328,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 .detailLoading {

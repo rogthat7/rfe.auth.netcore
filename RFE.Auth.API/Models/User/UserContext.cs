@@ -22,6 +22,7 @@ namespace RFE.Auth.API.Models.User
         public virtual DbSet<UserAppPermission> UserAppPermissions {get; set;}
         public virtual DbSet<AppLicense> AppLicenses {get; set;}
         public virtual DbSet<AppLicenseActivation> AppLicenseActivations {get; set;}
+        public virtual DbSet<AppLicenseRequest> AppLicenseRequests {get; set;}
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -42,6 +43,19 @@ namespace RFE.Auth.API.Models.User
                     .WithMany(l => l.Activations)
                     .HasForeignKey(a => a.LicenseId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<AppLicenseRequest>(entity =>
+            {
+                entity.HasOne(r => r.Application)
+                    .WithMany()
+                    .HasForeignKey(r => r.AppId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(r => r.IssuedLicense)
+                    .WithMany()
+                    .HasForeignKey(r => r.IssuedLicenseId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
         }
     }

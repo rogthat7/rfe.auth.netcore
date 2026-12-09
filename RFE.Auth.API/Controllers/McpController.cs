@@ -242,7 +242,7 @@ namespace RFE.Auth.API.Controllers
                 {
                     uri = "rfe-auth://docs/product-key-licensing",
                     name = "Product Key & Signed Lease Integration Guide",
-                    description = "Complete backend integration blueprint for RfeAuthEnabled = false apps (ES256 rfe-license+jwt, JWKS, refresh & 72h grace).",
+                    description = "Complete backend integration blueprint for RfeAuthEnabled = false apps (ES256 rfe-license+jwt, JWKS, refresh & 72h grace) plus the self-service License Request Portal (/request-license) and admin approval workflow.",
                     mimeType = "text/markdown"
                 },
                 new
@@ -531,6 +531,11 @@ namespace RFE.Auth.API.Controllers
                     new { method = "GET", path = "/api/applications", operationId = "GetApplications", summary = "List registered applications", requiresAuth = false },
                     new { method = "POST", path = "/api/applications", operationId = "CreateApplication", summary = "Register application (AdminOnly)", requiresAuth = true },
                     new { method = "POST", path = "/api/licenses", operationId = "IssueLicense", summary = "Issue Product Key (AdminOnly)", requiresAuth = true },
+                    new { method = "POST", path = "/api/licenses/requests", operationId = "SubmitRequest", summary = "Submit public Product Key request (rate-limited)", requiresAuth = false },
+                    new { method = "GET", path = "/api/licenses/requests/status", operationId = "CheckStatus", summary = "Check Product Key request status via requestId + email/trackingCode", requiresAuth = false },
+                    new { method = "GET", path = "/api/licenses/requests", operationId = "ListRequests", summary = "List Product Key requests (AdminOnly)", requiresAuth = true },
+                    new { method = "POST", path = "/api/licenses/requests/{requestId}/approve", operationId = "ApproveRequest", summary = "Approve license request and issue Product Key (AdminOnly)", requiresAuth = true },
+                    new { method = "POST", path = "/api/licenses/requests/{requestId}/reject", operationId = "RejectRequest", summary = "Reject license request (AdminOnly)", requiresAuth = true },
                     new { method = "POST", path = "/api/licenses/verify", operationId = "Verify", summary = "Verify Product Key and mint ES256 rfe-license+jwt lease", requiresAuth = false },
                     new { method = "POST", path = "/api/licenses/deactivate", operationId = "Deactivate", summary = "Release an instance activation seat", requiresAuth = false },
                     new { method = "GET", path = "/.well-known/license-jwks.json", operationId = "GetJwks", summary = "ECDSA P-256 public JWKS for offline lease verification", requiresAuth = false },
@@ -839,7 +844,19 @@ Use this when a client app (e.g. `sa-gallery`) owns its own local admin/user aut
 - Verify signature against `/.well-known/license-jwks.json` (and optional pinned fallback JWKS).
 - Claims: `iss`, `aud` (`appId`), `sub` (`licenseId`), `exp` (`min(now + leaseTtl, license.ExpiresAt)`), `app`, `key_prefix`, `instance_id`, `max_instances`, `allowed_origins`, `features`, `license_expires_at`, `grace_seconds`.
 
-## 3. Client Backend State Machine (`sa-gallery` / future apps)
+## 3. Self-Service Request & Approval Portal
+- **Public Portal Deep-Link (`rfe.auth.web`):**
+  - `https://rfe-auth-web.onrender.com/request-license?appId=sa-gallery&instanceId=<instanceId>&origin=<urlEncodedOrigin>`
+  - Optional pre-fill query params: `org`, `email`, or status view (`mode=status&requestId=<guid>&trackingCode=<rfe_req_...>`).
+- **Public Request API (Rate-Limited, `[AllowAnonymous]`):**
+  - `POST /api/licenses/requests`: Submits `{ appId, requesterName, requesterEmail, organization?, instanceId?, origin?, requestedMaxInstances?, useCaseNotes?, companyWebsite? }` and returns `201` with `requestId` + one-time `rfe_req_...` `trackingCode`. Enforces `409 duplicate_pending_request`, `429 pending_request_limit_exceeded`, and `429 rate_limit_exceeded`.
+  - `GET /api/licenses/requests/status?requestId=<guid>&email=<email>|trackingCode=<rfe_req_...>`: Returns current status (`Pending`, `Approved`, `Rejected`), `reviewNotes`, and `issuedKeyPrefix` only (never plaintext `productKey`); returns uniform `404 request_not_found` on mismatch.
+- **Admin Review Queue (`AdminOnly` Bearer Token):**
+  - `GET /api/licenses/requests`: List requests (`Pending` first, optional `status` & `appId` filters).
+  - `POST /api/licenses/requests/{requestId}/approve`: Atomically approves (`SELECT ... FOR UPDATE`), issues a new `rfe_lic_...` Product Key, and optionally emails the requester.
+  - `POST /api/licenses/requests/{requestId}/reject`: Atomically rejects with optional `reason` and email notification.
+
+## 4. Client Backend State Machine (`sa-gallery` / future apps)
 1. **Never store the Product Key in a browser.** Keep `Licensing:ProductKey` on the client backend only.
 2. **Persist a stable `InstanceId`** (env var or client DB/volume — never volatile `Environment.MachineName` in containers).
 3. **Startup & Background Refresh:** Call `POST /api/licenses/verify` (e.g. 25–35s timeout for Render cold starts; every 6h) and cache `{ leaseToken, jwksJson }`.
@@ -856,7 +873,7 @@ Use this when a client app (e.g. `sa-gallery`) owns its own local admin/user aut
 - **Capabilities:**
   1. **OAuth 2.1 / OIDC (OpenIddict + PKCE):** `/connect/authorize`, `/connect/token`, `/connect/userinfo`, `/.well-known/openid-configuration`, plus Google (`/api/auth/google/login`) & GitHub (`/api/auth/github/login`).
   2. **User & Application Administration:** `/api/auth/*` (register, login, OTP/email verification, password recovery) and `/api/applications` (`GET` public, `POST`/`DELETE` require `AdminOnly` Bearer token).
-  3. **Product Key Licensing (`RfeAuthEnabled = false`):** `/api/licenses/*` + `/.well-known/license-jwks.json` (ECDSA P-256 `ES256` signed offline leases with instance seats, origin allowlists, revocation, and 72h offline grace).
+  3. **Product Key Licensing & Self-Service Requests (`RfeAuthEnabled = false`):** `/api/licenses/*`, `/api/licenses/requests*`, `/.well-known/license-jwks.json` (ECDSA P-256 `ES256` signed offline leases with instance seats, origin allowlists, revocation, and 72h offline grace), plus the public `/request-license` portal at `https://rfe-auth-web.onrender.com/request-license`.
 - Call `get-integration-guide` with `topic: 'oauth-pkce'` or `'product-key-licensing'`, or `search-openapi-operations` to inspect exact endpoints.";
         }
 

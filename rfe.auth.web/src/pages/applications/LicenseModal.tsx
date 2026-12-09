@@ -102,6 +102,7 @@ export function LicenseModal({ open, app, onClose }: LicenseModalProps) {
   // One-time plaintext secret banner
   const [issuedKey, setIssuedKey] = useState<IssueLicenseResponse | null>(null)
   const [copiedKey, setCopiedKey] = useState(false)
+  const [copyMorphing, setCopyMorphing] = useState(false)
 
   // Expanded license detail + edit/revoke state
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -262,7 +263,11 @@ export function LicenseModal({ open, app, onClose }: LicenseModalProps) {
     if (!issuedKey) return
     try {
       await navigator.clipboard.writeText(issuedKey.productKey)
-      setCopiedKey(true)
+      setCopyMorphing(true)
+      window.setTimeout(() => {
+        setCopiedKey(true)
+        setCopyMorphing(false)
+      }, 90)
       toast.success('Product key copied to clipboard')
     } catch {
       toast.error('Clipboard access failed — please copy the key manually')
@@ -413,8 +418,10 @@ export function LicenseModal({ open, app, onClose }: LicenseModalProps) {
             <div className={styles.secretRow}>
               <code className={styles.secretCode}>{issuedKey.productKey}</code>
               <Button size="sm" type="button" onClick={() => void handleCopyKey()}>
-                {copiedKey ? <Check size={14} /> : <Copy size={14} />}
-                {copiedKey ? 'Copied' : 'Copy Key'}
+                <span className={[styles.morphText, copyMorphing ? styles.morphing : ''].filter(Boolean).join(' ')}>
+                  {copiedKey ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedKey ? 'Copied' : 'Copy Key'}
+                </span>
               </Button>
             </div>
           </div>

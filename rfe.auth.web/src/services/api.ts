@@ -10,9 +10,29 @@ export const api = axios.create({
   timeout: 10_000,
 })
 
+function isPublicLicensePortalRequest(url?: string, method?: string): boolean {
+  if (!url) return false
+  const normalizedMethod = (method ?? 'get').toLowerCase()
+  const isPublicSubmit =
+    normalizedMethod === 'post' &&
+    url.includes('/api/licenses/requests') &&
+    !url.includes('/approve') &&
+    !url.includes('/reject')
+  const isPublicStatus = url.includes('/api/licenses/requests/status')
+  const isPublicAppsLookup =
+    normalizedMethod === 'get' &&
+    url.includes('/api/applications') &&
+    typeof window !== 'undefined' &&
+    window.location.pathname === '/request-license'
+
+  return isPublicSubmit || isPublicStatus || isPublicAppsLookup
+}
+
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && !isPublicLicensePortalRequest(config.url, config.method)) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
   return config
 })
 
@@ -21,7 +41,14 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       const isLoginRequest = error.config?.url?.includes('/api/auth/login')
-      if (!isLoginRequest) {
+      const isPortalPage =
+        typeof window !== 'undefined' && window.location.pathname === '/request-license'
+      const isPublicRequest = isPublicLicensePortalRequest(
+        error.config?.url,
+        error.config?.method
+      )
+
+      if (!isLoginRequest && !isPortalPage && !isPublicRequest) {
         useAuthStore.getState().logout()
         window.location.href = '/login'
       }

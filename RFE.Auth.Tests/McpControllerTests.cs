@@ -168,17 +168,51 @@ namespace RFE.Auth.Tests
             Assert.That(guideText, Does.Contain("RfeAuthEnabled = false"));
             Assert.That(guideText, Does.Contain("/.well-known/license-jwks.json"));
             Assert.That(guideText, Does.Contain("POST /api/licenses/verify"));
+            Assert.That(guideText, Does.Contain("/request-license"));
+            Assert.That(guideText, Does.Contain("POST /api/licenses/requests"));
+            Assert.That(guideText, Does.Contain("GET /api/licenses/requests/status"));
+            Assert.That(guideText, Does.Contain("POST /api/licenses/requests/{requestId}/approve"));
+            Assert.That(guideText, Does.Contain("POST /api/licenses/requests/{requestId}/reject"));
+
+            var overviewCtrl = CreateController(
+                "{\"jsonrpc\":\"2.0\",\"id\":51,\"method\":\"tools/call\",\"params\":{\"name\":\"get-integration-guide\",\"arguments\":{\"topic\":\"overview\"}}}");
+            var overviewResp = ParseResponse(await overviewCtrl.HandleJsonRpc());
+            var overviewText = overviewResp["result"]?["content"]?[0]?["text"]?.ToString();
+            Assert.That(overviewText, Does.Contain("/request-license"));
+            Assert.That(overviewText, Does.Contain("/api/licenses/requests"));
 
             var listCtrl = CreateController("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"resources/list\"}");
             var listResp = ParseResponse(await listCtrl.HandleJsonRpc());
             var resources = listResp["result"]?["resources"] as JArray;
             Assert.That(resources, Is.Not.Null);
             Assert.That(resources!.Select(r => r["uri"]?.ToString()), Does.Contain("rfe-auth://docs/product-key-licensing"));
+            var licensingResource = resources.First(r => r["uri"]?.ToString() == "rfe-auth://docs/product-key-licensing");
+            Assert.That(licensingResource["description"]?.ToString(), Does.Contain("/request-license"));
 
             var readCtrl = CreateController(
                 "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/read\",\"params\":{\"uri\":\"rfe-auth://docs/product-key-licensing\"}}");
             var readResp = ParseResponse(await readCtrl.HandleJsonRpc());
-            Assert.That(readResp["result"]?["contents"]?[0]?["text"]?.ToString(), Does.Contain("rfe-license+jwt"));
+            var readText = readResp["result"]?["contents"]?[0]?["text"]?.ToString();
+            Assert.That(readText, Does.Contain("rfe-license+jwt"));
+            Assert.That(readText, Does.Contain("/request-license"));
+            Assert.That(readText, Does.Contain("POST /api/licenses/requests"));
+        }
+
+        [Test]
+        public async Task SearchOperations_StaticFallback_IncludesLicenseRequestEndpoints()
+        {
+            var ctrl = CreateController(
+                "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"search-openapi-operations\",\"arguments\":{\"query\":\"requests\"}}}");
+            var resp = ParseResponse(await ctrl.HandleJsonRpc());
+            var matches = resp["result"]?["structuredContent"]?["matches"] as JArray;
+            Assert.That(matches, Is.Not.Null);
+
+            var pathsAndMethods = matches!.Select(m => $"{m["method"]} {m["path"]}").ToArray();
+            Assert.That(pathsAndMethods, Does.Contain("POST /api/licenses/requests"));
+            Assert.That(pathsAndMethods, Does.Contain("GET /api/licenses/requests/status"));
+            Assert.That(pathsAndMethods, Does.Contain("GET /api/licenses/requests"));
+            Assert.That(pathsAndMethods, Does.Contain("POST /api/licenses/requests/{requestId}/approve"));
+            Assert.That(pathsAndMethods, Does.Contain("POST /api/licenses/requests/{requestId}/reject"));
         }
 
         [Test]

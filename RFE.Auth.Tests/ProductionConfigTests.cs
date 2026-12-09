@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -309,7 +310,8 @@ namespace RFE.Auth.Tests
             services.AddSingleton<IHostEnvironment>(envMock.Object);
             services.AddCustomOptions(config)
                 .AddJwtAndGoogleAuthentication(config, envMock.Object)
-                .AddAppServicesAndRepositories(config);
+                .AddAppServicesAndRepositories(config)
+                .AddLicenseRequestRateLimiting();
 
             await using var provider = services.BuildServiceProvider();
 
@@ -332,6 +334,9 @@ namespace RFE.Auth.Tests
             Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseCryptoService>(), Is.Not.Null);
             Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseRepository>(), Is.Not.Null);
             Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseService>(), Is.Not.Null);
+            Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseRequestRepository>(), Is.Not.Null);
+            Assert.That(scope.ServiceProvider.GetRequiredService<ILicenseRequestService>(), Is.Not.Null);
+            Assert.That(provider.GetRequiredService<IOptions<RateLimiterOptions>>().Value, Is.Not.Null);
         }
 
         [Test]

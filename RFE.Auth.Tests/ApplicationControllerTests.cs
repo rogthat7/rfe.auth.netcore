@@ -174,6 +174,46 @@ namespace RFE.Auth.Tests
         }
 
         [Test]
+        public async Task DeleteApplication_WhenLicenseRequestsExist_Returns409Conflict_AndPreservesApplication()
+        {
+            var appGuid = Guid.NewGuid();
+            var apps = new List<Application>
+            {
+                new Application { AppId = appGuid, AppName = "sa-gallery", DisplayName = "SA Gallery" }
+            };
+            var licenses = new List<AppLicense>();
+            var licenseRequests = new List<AppLicenseRequest>
+            {
+                new AppLicenseRequest
+                {
+                    RequestId = Guid.NewGuid(),
+                    AppId = appGuid,
+                    RequesterName = "Jane Doe",
+                    RequesterEmail = "jane@studio.com",
+                    TrackingCodeHash = "hash",
+                    Status = "Pending"
+                }
+            };
+
+            var appsSetMock = CreateMockDbSet(apps);
+            _contextMock.Setup(c => c.Apps).Returns(appsSetMock.Object);
+            _contextMock.Setup(c => c.AppLicenses).Returns(CreateMockDbSet(licenses).Object);
+            _contextMock.Setup(c => c.AppLicenseRequests).Returns(CreateMockDbSet(licenseRequests).Object);
+
+            var result = await _controller.DeleteApplication("sa-gallery") as ConflictObjectResult;
+
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.StatusCode, Is.EqualTo(StatusCodes.Status409Conflict));
+            var json = JObject.Parse(JsonConvert.SerializeObject(result.Value));
+            Assert.That(json["success"]?.Value<bool>(), Is.False);
+            Assert.That(json["message"]?.Value<string>(), Does.Contain("license requests"));
+
+            appsSetMock.Verify(s => s.Remove(It.IsAny<Application>()), Times.Never);
+            _contextMock.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _appManagerMock.Verify(m => m.DeleteAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Test]
         public async Task DeleteApplication_WhenNoLicensesExist_DeletesAppAndOpenIddictClient()
         {
             var appGuid = Guid.NewGuid();
@@ -182,6 +222,7 @@ namespace RFE.Auth.Tests
                 new Application { AppId = appGuid, AppName = "sa-gallery", DisplayName = "SA Gallery" }
             };
             var licenses = new List<AppLicense>();
+            var licenseRequests = new List<AppLicenseRequest>();
             var appRoles = new List<AppRole>
             {
                 new AppRole { AppId = appGuid, RoleId = Guid.NewGuid() }
@@ -192,6 +233,7 @@ namespace RFE.Auth.Tests
 
             _contextMock.Setup(c => c.Apps).Returns(appsSetMock.Object);
             _contextMock.Setup(c => c.AppLicenses).Returns(CreateMockDbSet(licenses).Object);
+            _contextMock.Setup(c => c.AppLicenseRequests).Returns(CreateMockDbSet(licenseRequests).Object);
             _contextMock.Setup(c => c.AppRoles).Returns(CreateMockDbSet(appRoles).Object);
             _contextMock.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 

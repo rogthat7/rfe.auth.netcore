@@ -19,6 +19,7 @@ const Users        = lazy(() => import('../pages/users/Users'))
 const Roles        = lazy(() => import('../pages/roles/Roles'))
 const NotFound     = lazy(() => import('../pages/NotFound/NotFound'))
 const OAuthCallback = lazy(() => import('../pages/auth/OAuthCallback/OAuthCallback'))
+const RequestLicense = lazy(() => import('../pages/licensing/RequestLicense'))
 
 function PageLoader() {
   return (
@@ -97,6 +98,10 @@ export const router = createBrowserRouter([
   {
     path: '/oauth-callback',
     element: <Suspense fallback={<PageLoader />}><OAuthCallback /></Suspense>,
+  },
+  {
+    path: '/request-license',
+    element: <Suspense fallback={<PageLoader />}><RequestLicense /></Suspense>,
   },
   {
     element: <ProtectedLayout />,

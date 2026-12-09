@@ -166,9 +166,108 @@ When `RfeAuth:Enabled == false`:
 
 ---
 
-## 3. Signing Key Generation, `sa-gallery` Registration & Rollout Checklist
+## 3. Self-Service Request & Approval Portal
 
-### 3.1 Generate an ECDSA P-256 Signing Keypair
+Deployments without an issued Product Key (for example, `sa-gallery` rendering a **"License Required / Unconfigured"** screen when `RfeAuthEnabled = false`) can send operators directly to the self-service portal in `rfe.auth.web` instead of asking them to contact an admin out-of-band.
+
+### 3.1 `sa-gallery` Portal Deep-Link UX
+
+Link from the client app's unconfigured / license-required banner or settings screen to:
+
+```text
+https://rfe-auth-web.onrender.com/request-license?appId=sa-gallery&instanceId=<instanceId>&origin=<urlEncodedOrigin>
+```
+
+Supported query parameters on `/request-license`:
+- `appId`: Pre-selects the target application slug (e.g. `sa-gallery`).
+- `instanceId`: Pre-fills the deployment's stable `InstanceId` (e.g. `sa-gallery-prod-01`).
+- `origin`: URL-encoded deployment origin (e.g. `https%3A%2F%2Fsa-gallery.example.com`).
+- `org` / `email` *(optional)*: Pre-fills organization and requester email.
+- `mode=status&requestId=<guid>&trackingCode=<rfe_req_...>` *(optional)*: Opens the **Check Status** tab directly.
+
+### 3.2 Public Request & Status Endpoints
+
+| Method & Route | Auth & Rate Limit | Purpose |
+| :--- | :--- | :--- |
+| `POST /api/licenses/requests` | `[AllowAnonymous]`, `5 req / 15 min` per IP | Submit a Product Key request; returns `requestId` and a **one-time** `rfe_req_...` `trackingCode`. |
+| `GET /api/licenses/requests/status` | `[AllowAnonymous]`, `30 req / 1 min` per IP | Check request status via `requestId` + (`email` or `trackingCode`). |
+
+#### `POST /api/licenses/requests` Request & Response
+
+Request:
+```json
+{
+  "appId": "sa-gallery",
+  "requesterName": "Alex Rivera",
+  "requesterEmail": "alex@example.com",
+  "organization": "Example Studio",
+  "instanceId": "sa-gallery-prod-01",
+  "origin": "https://sa-gallery.example.com",
+  "requestedMaxInstances": 2,
+  "useCaseNotes": "Production gallery deployment",
+  "companyWebsite": ""
+}
+```
+*(Note: `companyWebsite` is a hidden honeypot field; automated clients should omit it or leave it empty.)*
+
+Success (`201 Created`):
+```json
+{
+  "success": true,
+  "data": {
+    "requestId": "11111111-1111-1111-1111-111111111111",
+    "appId": "sa-gallery",
+    "status": "Pending",
+    "trackingCode": "rfe_req_...",
+    "createdAt": "2026-12-09T02:30:00Z"
+  }
+}
+```
+
+Request & Status Error Codes:
+- `400 invalid_request`: Validation failed (invalid email, `requestedMaxInstances` outside `1..50`, non-HTTP(S) `origin`, or missing status verifier).
+- `404 application_not_found`: Target `appId` does not exist.
+- `409 duplicate_pending_request`: A `Pending` request already exists for the same `(appId, requesterEmail, instanceId)`.
+- `429 pending_request_limit_exceeded`: Requester email has reached the pending request cap (`3` pending requests per email).
+- `429 rate_limit_exceeded`: IP exceeded ASP.NET Core fixed-window limit (`5 req / 15 min` on submit, `30 req / 1 min` on status).
+- `404 request_not_found` *(status lookup)*: Returned uniformly whenever `requestId` does not exist or neither `email` nor `trackingCode` matches.
+
+#### `GET /api/licenses/requests/status` Contract
+
+Query: `GET /api/licenses/requests/status?requestId=<guid>&trackingCode=<rfe_req_...>` (or `&email=<requesterEmail>`).
+
+Success (`200 OK`):
+```json
+{
+  "success": true,
+  "data": {
+    "requestId": "11111111-1111-1111-1111-111111111111",
+    "appId": "sa-gallery",
+    "organization": "Example Studio",
+    "requestedMaxInstances": 2,
+    "status": "Approved",
+    "createdAt": "2026-12-09T02:30:00Z",
+    "reviewedAt": "2026-12-09T02:35:00Z",
+    "reviewNotes": "Approved for production",
+    "issuedKeyPrefix": "rfe_lic_aB3x9K1m"
+  }
+}
+```
+*(Privacy guarantee: the status endpoint exposes only `issuedKeyPrefix`, never the plaintext `productKey`.)*
+
+### 3.3 Admin Review Flow (`rfe.auth.web` & `AdminOnly` API)
+
+1. Admins review pending submissions in `rfe.auth.web` under **Applications -> License Requests** (or via `?tab=requests&app=sa-gallery`).
+2. Backing `AdminOnly` endpoints:
+   - `GET /api/licenses/requests?status=&appId=` — Lists requests sorted `Pending` first, then `CreatedAt DESC`.
+   - `POST /api/licenses/requests/{requestId}/approve` — Atomically (`SELECT ... FOR UPDATE`) approves the request, issues a new `rfe_lic_...` Product Key (returning the plaintext `productKey` once in `data.license.productKey`), and optionally emails the requester (`sendEmail`, default `true`). Pass `allowedOrigins: []` to explicitly clear origin restrictions.
+   - `POST /api/licenses/requests/{requestId}/reject` — Atomically rejects the request with optional `reason` and optional email notification (`sendEmail`).
+
+---
+
+## 4. Signing Key Generation, `sa-gallery` Registration & Rollout Checklist
+
+### 4.1 Generate an ECDSA P-256 Signing Keypair
 
 Run locally (never commit the private key):
 
@@ -189,16 +288,16 @@ Also generate a random 32-byte hex pepper for `LicenseSigning__KeyPepper`:
 openssl rand -hex 32
 ```
 
-### 3.2 Configure Render (`rfe-auth-api`) Before Deploying
+### 4.2 Configure Render (`rfe-auth-api`) Before Deploying
 
 In the Render Dashboard for `rfe-auth-api` -> **Environment**:
-1. Set `LicenseSigning__PrivateKeyPem` = single-line `\n`-escaped (or multiline) PKCS#8 PEM from §3.1.
-2. Set `LicenseSigning__KeyPepper` = 64-char hex secret from §3.1 (keep stable across deploys; changing it invalidates existing `KeyHash` lookups).
+1. Set `LicenseSigning__PrivateKeyPem` = single-line `\n`-escaped (or multiline) PKCS#8 PEM from §4.1.
+2. Set `LicenseSigning__KeyPepper` = 64-char hex secret from §4.1 (keep stable across deploys; changing it invalidates existing `KeyHash` lookups).
 3. Leave `LicenseSigning__PreviousPublicKeys` empty initially (populate with semicolon-delimited public PEMs or JWKs during key rotation).
 4. Confirm `LicenseSigning__DefaultLeaseTtlSeconds` (`86400`) and `LicenseSigning__DefaultGraceSeconds` (`259200`) match `render.yaml`.
-5. Deploy `rfe-auth-api` and confirm EF Core startup migration (`20261208144300_AddProductKeyLicensing`) completes cleanly.
+5. Deploy `rfe-auth-api` and confirm EF Core startup migrations (`20261208144300_AddProductKeyLicensing` and `20261209022922_AddLicenseRequests`) complete cleanly.
 
-### 3.3 Register `sa-gallery` & Issue the First Product Key
+### 4.3 Register `sa-gallery` & Issue the First Product Key
 
 1. Sign in as an `"Admin"` user on `rfe-auth` (`POST /api/auth/login` or `rfe.auth.web` PKCE login) to obtain an Admin Bearer token.
 2. Register `sa-gallery` (requires an `"Admin"` Bearer token since `POST /api/applications` enforces `[Authorize(Policy = "AdminOnly")]`):

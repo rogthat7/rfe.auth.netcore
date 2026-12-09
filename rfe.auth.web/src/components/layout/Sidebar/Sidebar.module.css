@@ -65,11 +65,13 @@
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 500;
-  transition: background 150ms var(--ease-out), color 150ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
   border-left: 3px solid transparent;
   text-decoration: none;
 }
-.navItem:hover { background: rgba(255,255,255,0.04); color: var(--color-text); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .navItem:hover { background-color: rgba(255,255,255,0.04); color: var(--color-text); text-decoration: none; }
+}
 .navItem.active {
   background: var(--color-primary-dim);
   color: var(--color-primary);
@@ -87,9 +89,11 @@
   padding: var(--space-4);
   border-top: 1px solid var(--color-border);
   cursor: pointer;
-  transition: background 150ms;
+  transition: background-color 150ms var(--ease-out);
 }
-.profile:hover { background: rgba(255,255,255,0.03); }
+@media (hover: hover) and (pointer: fine) {
+  .profile:hover { background-color: rgba(255,255,255,0.03); }
+}
 
 .avatar {
   width: 34px; height: 34px;

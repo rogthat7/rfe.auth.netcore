@@ -16,8 +16,15 @@
   border: 1px solid var(--color-border-hi);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-modal);
-  animation: scaleIn 220ms var(--ease-out) both;
   transform-origin: center;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 200ms var(--ease-out), transform 220ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 .header {
@@ -36,11 +43,13 @@
   cursor: pointer; padding: var(--space-1);
   border-radius: var(--radius-sm);
   display: flex; align-items: center;
-  transition: color 150ms, background 150ms;
+  transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out), transform 160ms var(--ease-out);
 }
-.close:hover { color: var(--color-text); background: var(--color-surface-hi); }
+@media (hover: hover) and (pointer: fine) {
+  .close:hover { color: var(--color-text); background-color: var(--color-surface-hi); }
+}
+.close:active { transform: scale(0.97); }
 
 .body { padding: var(--space-6); }
 
-@keyframes fadeIn  { from { opacity: 0 }             to { opacity: 1 } }
-@keyframes scaleIn { from { opacity: 0; transform: scale(0.97) } to { opacity: 1; transform: scale(1) } }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }

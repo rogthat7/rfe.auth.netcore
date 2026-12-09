@@ -167,6 +167,9 @@ export default function Login() {
         <p className={styles.footer} style={{ marginTop: '16px' }}>
           Don't have an account? <Link to="/register">Register</Link>
         </p>
+        <p className={styles.portalLink}>
+          Need a Product Key? <Link to="/request-license">Request License Access →</Link>
+        </p>
         <p className={styles.powered}>Powered by RFE Auth API</p>
       </div>
     </AuthLayout>

@@ -4,7 +4,7 @@
   "displayName": "RFE Auth & Identity MCP Server",
   "title": "RFE Auth & Identity MCP Server",
   "version": "1.1.0",
-  "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
+  "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with a self-service License Request & Approval Portal (/request-license, /api/licenses/requests) and ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
   "homepage": "https://github.com/rogthat7/rfe.auth.netcore",
   "homepageUrl": "https://github.com/rogthat7/rfe.auth.netcore",
   "repository": "https://github.com/rogthat7/rfe.auth.netcore",
@@ -16,7 +16,7 @@
     "displayName": "RFE Auth & Identity MCP Server",
     "title": "RFE Auth & Identity MCP Server",
     "version": "1.1.0",
-    "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
+    "description": "OAuth 2.1 identity provider, OpenIddict token server, PostgreSQL user/application administration, and Product Key Licensing with a self-service License Request & Approval Portal (/request-license, /api/licenses/requests) and ES256 signed offline leases (/.well-known/license-jwks.json) for backend-backed apps.",
     "homepage": "https://github.com/rogthat7/rfe.auth.netcore",
     "homepageUrl": "https://github.com/rogthat7/rfe.auth.netcore",
     "repository": "https://github.com/rogthat7/rfe.auth.netcore",
@@ -43,7 +43,7 @@
     {
       "uri": "rfe-auth://docs/product-key-licensing",
       "name": "Product Key & Signed Lease Integration Guide",
-      "description": "Complete backend integration blueprint for RfeAuthEnabled = false apps (ES256 rfe-license+jwt, JWKS, refresh & 72h grace).",
+      "description": "Complete backend integration blueprint for RfeAuthEnabled = false apps (ES256 rfe-license+jwt, JWKS, refresh & 72h grace) plus the self-service License Request & Approval Portal (/request-license, /api/licenses/requests).",
       "mimeType": "text/markdown"
     },
     {
